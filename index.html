@@ -1,0 +1,234 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Demo HPF — Filter Ideal vs Non-Ideal</title>
+  <link rel="stylesheet" href="style.css" />
+</head>
+<body>
+  <header class="topbar">
+    <div class="brand">
+      <div class="brand-title">Demo High-Pass Filter (HPF) — Ideal vs Non-Ideal</div>
+      <div class="brand-sub">Pemrosesan Audio Interaktif Dari Nol (Referensi Modul 1 PSWD)</div>
+    </div>
+
+    <div class="filter-pills" role="group" aria-label="Mode Tampilan HPF">
+      <button type="button" class="pill active" data-view="both" title="Bandingkan HPF Ideal dan Non-Ideal">Bandingkan</button>
+      <button type="button" class="pill" data-view="ideal" title="Hanya HPF Ideal (Brick-Wall)">HPF Ideal</button>
+      <button type="button" class="pill" data-view="nonideal" title="Hanya HPF Non-Ideal (Kausal)">HPF Non-Ideal</button>
+      <span id="filterBadge" class="filter-badge">HPF: Ideal vs Non-Ideal</span>
+    </div>
+  </header>
+
+  <main class="layout">
+    <aside class="sidebar">
+      <section class="card">
+        <div class="card-title">PILIH AUDIO / SINYAL</div>
+
+        <div class="preset-list" id="presetList">
+          <button type="button" class="preset-item active" data-preset="harmonic">
+            <span class="preset-name">Sinyal Multi-Frekuensi (Modul 1)</span>
+            <span class="preset-meta">150, 800, 2200, 3400 Hz (Bawaan)</span>
+          </button>
+          <button type="button" class="preset-item" data-preset="sweep">
+            <span class="preset-name">Sapu Frekuensi &amp; Noise</span>
+            <span class="preset-meta">Chirp 60 Hz – 8 kHz (Bawaan)</span>
+          </button>
+          <button type="button" class="preset-item" data-preset="asset">
+            <span class="preset-name">Billie Jean (Sample WAV)</span>
+            <span class="preset-meta">assets/billie-jean-...wav</span>
+          </button>
+        </div>
+
+        <label class="upload-box" for="audioUpload">
+          <span>Upload Audio (.wav / .mp3)</span>
+          <input type="file" id="audioUpload" accept="audio/*" />
+        </label>
+        <div id="audioFileName" class="hint-text">Menggunakan sinyal bawaan (Multi-Frekuensi)</div>
+
+        <div class="transport-row">
+          <button type="button" id="btnPlayOriginal" class="btn btn-secondary">&#9654; Asli</button>
+          <button type="button" id="btnPlayIdeal" class="btn btn-ideal">&#9654; Ideal</button>
+          <button type="button" id="btnPlayNonIdeal" class="btn btn-primary">&#9654; Non-Ideal</button>
+          <button type="button" id="btnStop" class="btn btn-stop" title="Stop">&#9632;</button>
+        </div>
+
+        <div class="progress-wrap">
+          <div id="progressBar" class="progress-bar"></div>
+        </div>
+        <div class="time-row">
+          <span id="currentTime">0:00</span>
+          <span id="modeLabel">ASLI</span>
+          <span id="durationTime">0:12</span>
+        </div>
+      </section>
+
+      <section class="card">
+        <div class="card-title">PARAMETER HPF</div>
+
+        <div class="param-group">
+          <div class="param-header">
+            <label for="fcNumber">Frekuensi Cutoff <span>f<sub>c</sub></span></label>
+            <div class="num-unit">
+              <input type="number" id="fcNumber" min="20" max="12000" step="10" value="1000" />
+              <span>Hz</span>
+            </div>
+          </div>
+          <input type="range" id="fcSlider" min="20" max="12000" step="10" value="1000" />
+        </div>
+
+        <div class="param-group" id="orderGroup">
+          <div class="param-header">
+            <label for="orderNumber">Orde HPF Non-Ideal (n)</label>
+            <div class="num-unit">
+              <input type="number" id="orderNumber" min="1" max="8" step="1" value="1" />
+              <span>ord</span>
+            </div>
+          </div>
+          <input type="range" id="orderSlider" min="1" max="8" step="1" value="1" />
+          <div class="hint-text" id="rolloffHint">Roll-off Non-Ideal: -6 dB/oktaf (Orde-1 RC Digital)</div>
+        </div>
+      </section>
+
+      <section class="card">
+        <div class="card-title-dark">Rumus HPF (Modul 1 PSWD)</div>
+
+        <div class="formula-label ideal-lbl">1. HPF Ideal (Brick-Wall, Non-Kausal)</div>
+        <pre class="formula-box">|H_ideal(f)| = 0 (f &lt; fc),  1 (f &gt;= fc)
+h_ideal[n]   = delta[n] - sin(2*pi*fc*n/fs)/(pi*n)</pre>
+
+        <div class="formula-label nonideal-lbl">2. HPF Non-Ideal (Kausal, Persamaan Selisih)</div>
+        <pre id="infoFormula" class="formula-box">Ts = 1/fs,  RC = 1/(2*pi*fc),  alpha = RC/(RC+Ts)
+y[n] = alpha * (y[n-1] + x[n] - x[n-1])
+|H(f)| = 1 / sqrt(1 + (fc / f)^(2n))</pre>
+
+        <p id="infoDesc" class="desc-text">
+          HPF meloloskan frekuensi tinggi (&ge; f<sub>c</sub>) dan meredam frekuensi rendah (&lt; f<sub>c</sub>). Filter ideal memotong tajam tepat di f<sub>c</sub> (non-kausal), sedangkan non-ideal memiliki pita transisi landai (kausal, real-time).
+        </p>
+      </section>
+    </aside>
+
+    <section class="workspace">
+      <div class="tabs" role="tablist">
+        <button type="button" class="tab active" data-tab="designer">Perancang HPF</button>
+        <button type="button" class="tab" data-tab="time">Domain Waktu</button>
+        <button type="button" class="tab" data-tab="freq">Domain Frekuensi</button>
+        <button type="button" class="tab" data-tab="compare">Perbandingan &amp; Hitungan</button>
+      </div>
+
+      <!-- Ringkasan Metrik Cepat -->
+      <div class="quick-metrics">
+        <div class="qm-card">
+          <div class="qm-label">Sampling &amp; Cutoff</div>
+          <div class="qm-val" id="qmFsFc">44100 Hz / 1000 Hz</div>
+          <div class="qm-sub" id="qmNyquist">Nyquist = 22050 Hz</div>
+        </div>
+        <div class="qm-card">
+          <div class="qm-label">Konstanta HPF Non-Ideal</div>
+          <div class="qm-val" id="qmAlpha">alpha = -</div>
+          <div class="qm-sub" id="qmRc">RC = - s</div>
+        </div>
+        <div class="qm-card qm-ideal">
+          <div class="qm-label">HPF Ideal (Brick-Wall)</div>
+          <div class="qm-val" id="qmIdealRedam">Redam &lt; fc: -</div>
+          <div class="qm-sub" id="qmIdealLolos">Lolos &ge; fc: -</div>
+        </div>
+        <div class="qm-card qm-nonideal">
+          <div class="qm-label">HPF Non-Ideal (Orde-<span id="qmOrd">1</span>)</div>
+          <div class="qm-val" id="qmNonIdealRedam">Redam &lt; fc: -</div>
+          <div class="qm-sub" id="qmNonIdealLolos">Lolos &ge; fc: -</div>
+        </div>
+      </div>
+
+      <div class="chart-card" id="chartCard">
+        <div id="chartInstruction" class="chart-instruction">
+          Geser titik/garis f<sub>c</sub> pada grafik untuk membandingkan respon HPF Ideal vs Non-Ideal secara langsung.
+        </div>
+
+        <div class="canvas-box">
+          <canvas id="mainCanvas"></canvas>
+        </div>
+
+        <div class="legend-row" id="legendRow">
+          <span><i class="dot dot-ideal"></i> Respon HPF Ideal |H<sub>ideal</sub>(f)|</span>
+          <span><i class="dot dot-filter"></i> Respon HPF Non-Ideal |H(f)|</span>
+          <span><i class="dot dot-orig"></i> Spektrum Asli</span>
+          <span><i class="dot dot-ideal-sp"></i> Output HPF Ideal</span>
+          <span><i class="dot dot-filt"></i> Output HPF Non-Ideal</span>
+        </div>
+      </div>
+
+      <!-- Tab Perbandingan & Step-by-Step -->
+      <div class="chart-card hidden" id="compareCard">
+        <div class="card-title-dark">Perbandingan Sifat Sistem: HPF Ideal vs HPF Non-Ideal</div>
+        <div class="table-wrap">
+          <table class="cmp-table">
+            <thead>
+              <tr>
+                <th>Aspek (Modul 1 PSWD)</th>
+                <th>HPF Ideal (Brick-Wall)</th>
+                <th>HPF Non-Ideal (Persamaan Selisih)</th>
+              </tr>
+            </thead>
+            <tbody>
+              <tr>
+                <td>Sifat Kausalitas</td>
+                <td><b>Non-Kausal</b> (h[n] &ne; 0 untuk n &lt; 0)</td>
+                <td><b>Kausal</b> (hanya butuh input sekarang &amp; lalu)</td>
+              </tr>
+              <tr>
+                <td>Lebar Pita Transisi</td>
+                <td>0 Hz (potongan tegak lurus di f<sub>c</sub>)</td>
+                <td id="cmpRollOff">Landai (-6 dB/oktaf pada orde-1)</td>
+              </tr>
+              <tr>
+                <td>Gain tepat di f = f<sub>c</sub></td>
+                <td>1.000 (0 dB) / loncatan diskontinu</td>
+                <td>0.707 (-3 dB) pada orde-1</td>
+              </tr>
+              <tr>
+                <td>Redaman Energi &lt; f<sub>c</sub></td>
+                <td id="cmpIdealStop">-</td>
+                <td id="cmpNonIdealStop">-</td>
+              </tr>
+              <tr>
+                <td>Energi Lolos &ge; f<sub>c</sub></td>
+                <td id="cmpIdealPass">-</td>
+                <td id="cmpNonIdealPass">-</td>
+              </tr>
+              <tr>
+                <td>RMS Sinyal</td>
+                <td id="cmpIdealRms">-</td>
+                <td id="cmpNonIdealRms">-</td>
+              </tr>
+            </tbody>
+          </table>
+        </div>
+
+        <div class="card-title-dark" style="margin-top: 14px;">Perhitungan Step-by-Step (10 Sampel Aktif Pertama)</div>
+        <div class="hint-text" style="margin-top: 0; margin-bottom: 8px;">
+          Rumus Non-Ideal Orde-1: <code>y[n] = alpha * (y[n-1] + x[n] - x[n-1])</code> dibandingkan langsung dengan <code>y_ideal[n]</code> hasil Brick-Wall FFT.
+        </div>
+        <div class="table-wrap">
+          <table class="num-table">
+            <thead>
+              <tr>
+                <th>n</th>
+                <th>x[n] Asli</th>
+                <th>x[n-1]</th>
+                <th>y_non[n-1]</th>
+                <th>y_NonIdeal[n]</th>
+                <th>y_Ideal[n]</th>
+              </tr>
+            </thead>
+            <tbody id="stepTableBody"></tbody>
+          </table>
+        </div>
+      </div>
+    </section>
+  </main>
+
+  <script src="app.js"></script>
+</body>
+</html>

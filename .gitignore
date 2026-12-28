@@ -1,0 +1,21 @@
+# Python cache
+__pycache__/
+*.py[cod]
+
+# Generated audio outputs & temporary test files
+HPF_ideal.wav
+HPF_nonideal.wav
+HPF_filtered.wav
+*_hpf_ideal.wav
+*_hpf_input.wav
+*_hpf_nonideal_fir.wav
+*_hpf_nonideal_iir.wav
+output_cli/
+output_matlab/
+
+# Local uploaded MP3 test files
+ssstik.io_*.mp3
+
+# OS / Editor
+.DS_Store
+Thumbs.db
